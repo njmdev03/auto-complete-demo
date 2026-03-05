@@ -1,0 +1,9 @@
+name: "Default RNN (Wiki)"
+model_path: "model.pth"
+vocab_path: "vocab.json"
+hidden_dim: 256
+embed_dim: 128
+num_layers: 1
+rnn_type: "RNN"
+max_context_length: 512
+description: "A default model that will load with random weights if not present"

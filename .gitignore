@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+backend/.venv/
+backend/venv/
+ENV/
+env/
+.env
+
+# Node.js
+node_modules/
+frontend/node_modules/
+dist/
+dist-ssr/
+*.local
+.npm
+.eslintcache
+
+# Models & Data (Optionally ignore weights if they are large)
+*.pth
+*.pt
+*.pkl
+backend/vocab.json
+
+backend/models/**
+!backend/models/default.yaml

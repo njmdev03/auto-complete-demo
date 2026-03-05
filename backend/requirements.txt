@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+torch
+pydantic
+python-multipart
+PyYAML
