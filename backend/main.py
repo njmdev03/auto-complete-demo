@@ -6,8 +6,10 @@ import glob
 import sys
 import traceback
 import importlib.util
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from model import RNNModel
 from vocab import Vocabulary
@@ -18,6 +20,7 @@ import vocab
 sys.modules['vocabulary'] = vocab
 
 app = FastAPI()
+api_router = APIRouter()
 
 # Enable CORS for the frontend
 app.add_middleware(
@@ -27,6 +30,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 # Global instances
 model = None
@@ -174,15 +178,15 @@ def load_resources(model_id: str = "default"):
 async def startup_event():
     load_resources()
 
-@app.get("/models")
+@api_router.get("/models")
 def list_models():
     return get_available_models()
 
-@app.get("/config")
+@api_router.get("/config")
 def get_config():
     return current_config
 
-@app.post("/switch-model/{model_id}")
+@api_router.post("/switch-model/{model_id}")
 def switch_model(model_id: str):
     try:
         load_resources(model_id)
@@ -199,7 +203,7 @@ class PredictRequest(BaseModel):
 class PredictResponse(BaseModel):
     suggestions: list[str]
 
-@app.post("/predict", response_model=PredictResponse)
+@api_router.post("/predict", response_model=PredictResponse)
 async def predict(request: PredictRequest):
     if not model or not vocab_inst:
         raise HTTPException(status_code=500, detail="Model or Vocabulary not loaded")
@@ -273,10 +277,22 @@ async def predict(request: PredictRequest):
 class TokenizeRequest(BaseModel):
     text: str
 
-@app.post("/tokenize")
+@api_router.post("/tokenize")
 def tokenize_api(request: TokenizeRequest):
     if not vocab_inst: return {"tokens": []}
     return {"tokens": vocab_inst.tokenizer(request.text)}
+
+app.include_router(api_router, prefix="/api")
+
+@app.get("/")
+async def read_index():
+    if os.path.exists("static/index.html"):
+        return FileResponse("static/index.html")
+    return {"detail": "Static files not found"}
+
+# Serve static files from the build directory (must be last)
+if os.path.exists("static"):
+    app.mount("/", StaticFiles(directory="static", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn

@@ -54,6 +54,27 @@ npm run dev
 *Individual services can be started via:*
 - `npm run start:frontend`
 - `npm run start:backend`
+ 
+ ---
+ 
+## 🐳 Docker Deployment (Recommended)
+
+The easiest way to run the entire application is using Docker. This containersies the frontend and backend into a single image.
+
+### 1. Simple Startup (CPU)
+```bash
+docker-compose up --build
+```
+The app will be available at [http://localhost:8000](http://localhost:8000).
+
+### 2. CUDA Acceleration
+If you have an NVIDIA GPU, you can build with-CUDA support:
+1. Ensure you have the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed.
+2. Edit `docker-compose.yml` to use the CUDA index URL and uncomment the `deploy` section.
+3. Run `docker-compose up --build`.
+
+### 3. Adding Models Dynamically
+Your local `./models` folder is mounted as a volume. Any folders you drop into `./models` while the container is running will be detected and become selectable in the UI instantly.
 
 ---
 
@@ -103,7 +124,7 @@ If your model requires custom tokenization (e.g., BPE or character-level), you c
 ---
 
 ## 📁 Project Structure
-- `/backend`: FastAPI server, model logic, and model weight storage.
-- `/backend/models`: YAML configuration files for each model.
+- `/backend`: FastAPI server and model logic.
+- `/models`: Shared directory for model bundles (mounted as a volume in Docker).
 - `/frontend`: React source code and design assets.
 - `package.json`: Root scripts for easy orchestration.

@@ -1,0 +1,21 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Change this to https://download.pytorch.org/whl/cu121 for CUDA support
+        - PYTORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+    ports:
+      - "8000:8000"
+    volumes:
+      # Map the models folder so users can add models dynamically
+      - ./backend/models:/app/models
+    # If using CUDA, uncomment the next section (requires NVIDIA Container Toolkit)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
