@@ -164,11 +164,10 @@ def load_resources(model_id: str = "default"):
         else:
             print(f"Model weights not found. Using random weights.")
     
-    if torch.cuda.is_available():
-        model = model.cuda()
-        print("Moved model to GPU.")
-        
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = model.to(device)
     model.eval()
+    print(f"Model ready on {device}.")
     current_config["id"] = model_id
 
 @app.on_event("startup")
@@ -206,14 +205,26 @@ async def predict(request: PredictRequest):
         raise HTTPException(status_code=500, detail="Model or Vocabulary not loaded")
     
     try:
-        context_tokens = vocab_inst.encode(request.text)
+        device = next(model.parameters()).device if hasattr(model, "parameters") and list(model.parameters()) else torch.device("cpu")
+        
+        # Heuristic to detect char-level vs word-level
+        is_char_level = all(len(str(k)) <= 1 for k in list(vocab_inst.stoi.keys())[:100] if k not in vocab_inst.specials)
+        
+        full_text = request.text
+        if is_char_level:
+            full_text += request.current_word
+            
+        context_tokens = vocab_inst.encode(full_text)
+        if not context_tokens:
+            context_tokens = [vocab_inst.stoi.get(" ", 0)]
+            
         max_len = current_config.get("max_context_length", 512)
         if len(context_tokens) > max_len:
             context_tokens = context_tokens[-max_len:]
             
-        input_tensor = torch.tensor([context_tokens])
-        if torch.cuda.is_available():
-            input_tensor = input_tensor.cuda()
+        # Ensure context_tokens contains only integers
+        context_tokens = [int(t) for t in context_tokens]
+        input_tensor = torch.tensor([context_tokens], dtype=torch.long, device=device)
 
         generated_words = []
         curr_input = input_tensor
@@ -224,33 +235,37 @@ async def predict(request: PredictRequest):
                 logits, curr_hidden = model(curr_input, curr_hidden)
                 last_logits = logits[0, -1, :]
                 
-                if i == 0 and request.current_word:
+                # Prefix masking for word-level models
+                if i == 0 and request.current_word and not is_char_level:
                     mask = torch.full_like(last_logits, float('-inf'))
                     found_any = False
-                    # Use vocab_inst.stoi
+                    prefix = request.current_word.lower()
                     for word, idx in vocab_inst.stoi.items():
-                        if word.startswith(request.current_word) and word not in vocab_inst.specials:
+                        if word.lower().startswith(prefix) and word not in vocab_inst.specials:
                             mask[idx] = 0
                             found_any = True
-                    if not found_any: return PredictResponse(suggestions=[])
-                    last_logits = last_logits + mask
+                    
+                    if found_any:
+                        last_logits = last_logits + mask
+                    else:
+                        return PredictResponse(suggestions=[])
 
+                # Use simple argmax to reduce load (per user request)
                 probs = torch.softmax(last_logits, dim=0)
                 next_token_id = torch.argmax(probs).item()
                 next_word = vocab_inst.id_to_token(next_token_id)
                 
-                if next_word in vocab_inst.specials: break
+                if next_word in vocab_inst.specials:
+                    break
+                    
                 generated_words.append(next_word)
-                curr_input = torch.tensor([[next_token_id]])
-                if torch.cuda.is_available(): curr_input = curr_input.cuda()
+                curr_input = torch.tensor([[next_token_id]], dtype=torch.long, device=device)
 
-            # For TorchScript compatibility, we might need a more robust way to handle 'hidden' 
-            # if the model doesn't return exactly (logits, hidden). 
-            # But for now, we assume it adheres to the interface.
-
-            full_suggestion = " ".join(generated_words)
-            return PredictResponse(suggestions=[full_suggestion] if full_suggestion else [])
+            if is_char_level:
+                return PredictResponse(suggestions=["".join(generated_words)])
             
+            return PredictResponse(suggestions=generated_words)
+
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))

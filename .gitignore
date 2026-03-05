@@ -21,6 +21,7 @@ dist-ssr/
 backend/models/*
 !backend/models/default/
 !backend/models/default/**
+!backend/models/README.md
 
 # Models & Data
 # Ignore large files
