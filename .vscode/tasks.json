@@ -16,9 +16,6 @@
                 "reveal": "always",
                 "panel": "dedicated"
             },
-            "runOptions": {
-                "runOn": "folderOpen"
-            }
         },
         {
             "label": "Start Frontend",
@@ -39,9 +36,6 @@
                 "reveal": "always",
                 "panel": "dedicated"
             },
-            "runOptions": {
-                "runOn": "folderOpen"
-            }
         },
         {
             "label": "Start All",
