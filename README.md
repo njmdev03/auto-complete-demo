@@ -57,28 +57,41 @@ npm run dev
 
 ---
 
-## 🧠 Adding Your Own Models
+## 🧠 Adding Your Own Models (Standardized)
 
-The platform is designed to be plug-and-play for custom RNN models.
+The platform now uses a **Model Bundle** format. This makes it easier to share models without worrying about file names or specific hyperparameters.
 
-1. **Upload Files**: Place your model weights (`.pth` or `.pt`) and your vocabulary file (`.json` or `.pkl`) into the `backend/` directory.
-2. **Handle Checkpoints**: The loader automatically detects if your `.pth` is a standard weights file or a full training checkpoint containing `model_state_dict`.
-3. **Register the Model**: Create a new `.yaml` or `.yml` file in `backend/models/`.
-   
-   **Example `student_model.yaml`**:
-   ```yaml
-   name: "My Custom LSTM"
-   description: "Trained on WikiText-103 for 5 epochs."
-   model_path: "my_model.pth"
-   vocab_path: "my_vocab.pkl"
-   rnn_type: "LSTM"    # Support: RNN, LSTM, GRU
-   hidden_dim: 256
-   embed_dim: 128
-   num_layers: 2
-   max_context_length: 512
-   ```
+### Option 1: Using the Exporter (Recommended)
+You can use the built-in `bundle_exporter.py` in your training project to package everything automatically:
 
-4. **Live Update**: Refresh the UI, and your model will appear in the **Current Model** dropdown.
+```python
+import sys
+sys.path.append('path/to/auto-complete-demo/backend/utils')
+from bundle_exporter import export_to_bundle
+
+# Your trained model and vocabulary
+export_to_bundle(
+    model=my_model, 
+    vocab=my_vocab, 
+    config={
+        'name': 'My Cool Model',
+        'description': 'Trained for 10 epochs on WikiText'
+    },
+    target_dir='backend/models/my-bundle'
+)
+```
+
+### Option 2: Manual Bundle Creation
+Create a folder in `backend/models/{model-name}/` with the following files:
+
+1. **`config.yaml`**: Contains metadata and (if not using TorchScript) architecture info.
+2. **`model.pt`**: (Recommended) Your model exported via `torch.jit`. This works regardless of your architecture.
+3. **`vocab.json`** or **`vocab.pkl`**: Your vocabulary mapping.
+
+### Advanced Tokenization
+If your model requires custom tokenization (e.g., BPE or character-level), you can: 
+- Set `"tokenizer": {"type": "char"}` in your `vocab.json`.
+- Or include a `tokenizer.py` in your bundle folder with a `tokenize(text)` function.
 
 ---
 
