@@ -23,5 +23,6 @@ dist-ssr/
 *.pkl
 backend/vocab.json
 
-backend/models/**
-!backend/models/default.yaml
+backend/models/*
+!backend/models/default/
+!backend/models/default/**
